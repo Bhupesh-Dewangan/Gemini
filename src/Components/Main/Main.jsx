@@ -1,34 +1,18 @@
-import React, { useContext, useRef, useEffect, useState } from "react";
+import React, { useContext, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
 import { assets } from "../../assets/assets";
 import { GeminiContext } from "../../Context/Context";
 
 function Main() {
   const {
     messages,
-    setMessages,
     loading,
-    setLoading,
     input,
     setInput,
-    prevPrompts,
-    setPrevPrompts,
     showResults,
-    setShowResults,
-    resultsData,
-    setResultsData,
     onSent,
   } = useContext(GeminiContext);
   const messagesEndRef = useRef(null);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -39,20 +23,35 @@ function Main() {
   }, [messages]);
 
   const handleSend = () => {
-    if (input.trim()) {
-      onSent(input);
+    console.log('🖱️ [Main.jsx] handleSend invoked. Current input:', `"${input}"`, 'loading:', loading);
+    if (!input.trim()) {
+      console.warn('⚠️ [Main.jsx] Send ignored: Input is empty.');
+      return;
     }
+    if (loading) {
+      console.warn('⚠️ [Main.jsx] Send ignored: Still loading previous request.');
+      return;
+    }
+    const message = input;
+    setInput("");
+    onSent(message);
   };
 
   const handleKeyPress = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
+      console.log('⌨️ [Main.jsx] Enter key pressed.');
       handleSend();
     }
   };
 
   const handleSuggestionClick = (suggestion) => {
-    setInput(suggestion);
+    console.log('💡 [Main.jsx] Suggestion card clicked:', suggestion);
+    if (loading) {
+      console.warn('⚠️ [Main.jsx] Suggestion click ignored: Currently loading.');
+      return;
+    }
+    setInput("");
     onSent(suggestion);
   };
 
@@ -91,9 +90,9 @@ function Main() {
                 <p className="text-sm md:text-lg text-[#585858] line-clamp-3">
                   Suggest beautiful places to see on the upcoming road trip
                 </p>
-                <img 
-                  src={assets.compass_icon} 
-                  alt="compass icon" 
+                <img
+                  src={assets.compass_icon}
+                  alt="compass icon"
                   className="w-6 md:w-8 absolute bottom-2 right-2 bg-white p-1.5 rounded-full"
                 />
               </div>
@@ -108,9 +107,9 @@ function Main() {
                 <p className="text-sm md:text-lg text-[#585858] line-clamp-3">
                   Briefly summarize this concept: urban planning
                 </p>
-                <img 
-                  src={assets.bulb_icon} 
-                  alt="bulb icon" 
+                <img
+                  src={assets.bulb_icon}
+                  alt="bulb icon"
                   className="w-6 md:w-8 absolute bottom-2 right-2 bg-white p-1.5 rounded-full"
                 />
               </div>
@@ -125,9 +124,9 @@ function Main() {
                 <p className="text-sm md:text-lg text-[#585858] line-clamp-3">
                   Brainstorm team bonding activities for our work retreat
                 </p>
-                <img 
-                  src={assets.message_icon} 
-                  alt="message icon" 
+                <img
+                  src={assets.message_icon}
+                  alt="message icon"
                   className="w-6 md:w-8 absolute bottom-2 right-2 bg-white p-1.5 rounded-full"
                 />
               </div>
@@ -142,9 +141,9 @@ function Main() {
                 <p className="text-sm md:text-lg text-[#585858] line-clamp-3">
                   Improve the readability of the following code
                 </p>
-                <img 
-                  src={assets.code_icon} 
-                  alt="code icon" 
+                <img
+                  src={assets.code_icon}
+                  alt="code icon"
                   className="w-6 md:w-8 absolute bottom-2 right-2 bg-white p-1.5 rounded-full"
                 />
               </div>
@@ -156,18 +155,22 @@ function Main() {
             {messages.map((msg, index) => (
               <div
                 key={index}
-                className={`message mb-4 md:mb-6 ${
-                  msg.role === "user" ? "text-right" : "text-left"
-                }`}
+                className={`message mb-4 md:mb-6 ${msg.role === "user" ? "text-right" : "text-left"
+                  }`}
               >
                 <div
-                  className={`inline-block max-w-[85%] md:max-w-[70%] p-3 md:p-4 rounded-2xl ${
-                    msg.role === "user"
+                  className={`inline-block max-w-[85%] md:max-w-[70%] p-3 md:p-4 rounded-2xl ${msg.role === "user"
                       ? "bg-[#4285F4] text-white"
                       : "bg-[#f0f4f9] text-[#585858]"
-                  }`}
+                    }`}
                 >
-                  <p className="text-sm md:text-base whitespace-pre-wrap wrap-break-word">{msg.content}</p>
+                  {msg.role === "user" ? (
+                    <p className="text-sm md:text-base whitespace-pre-wrap wrap-break-word">{msg.content}</p>
+                  ) : (
+                    <div className="text-sm md:text-base leading-relaxed wrap-break-word space-y-2 [&_p]:my-1 [&_ul]:list-disc [&_ul]:ml-4 [&_ol]:list-decimal [&_ol]:ml-4 [&_pre]:bg-[#e2e8f0] [&_pre]:p-2.5 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_code]:bg-[#e2e8f0] [&_code]:px-1 [&_code]:rounded">
+                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

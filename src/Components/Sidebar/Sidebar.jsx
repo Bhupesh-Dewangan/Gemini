@@ -12,6 +12,7 @@ function Sidebar() {
     setMessages,
     setShowResults,
     setResultsData,
+    setInput,
   } = useContext(GeminiContext);
 
   // Check if mobile view
@@ -34,9 +35,13 @@ function Sidebar() {
   useEffect(() => {
     const savedPrompts = localStorage.getItem("prevPrompts");
     if (savedPrompts) {
-      setPrevPrompts(JSON.parse(savedPrompts));
+      try {
+        setPrevPrompts(JSON.parse(savedPrompts));
+      } catch (err) {
+        console.error("Failed to parse saved chats:", err);
+      }
     }
-  }, []);
+  }, [setPrevPrompts]);
 
   // Save prompts to localStorage whenever they change
   useEffect(() => {
@@ -46,6 +51,7 @@ function Sidebar() {
   }, [prevPrompts]);
 
   const handleNewChat = () => {
+    console.log('➕ [Sidebar.jsx] Starting new chat session.');
     // Save current conversation title if there are messages
     if (messages.length > 0 && messages[0]?.content) {
       const newPrompt = {
@@ -55,17 +61,23 @@ function Sidebar() {
         messages: messages, // Store full conversation
       };
 
-      // Check if this prompt already exists
-      const exists = prevPrompts.some((p) => p.title === newPrompt.title);
-      if (!exists) {
-        setPrevPrompts((prev) => [newPrompt, ...prev]);
-      }
+      // Check if this prompt already exists, if so update its messages
+      setPrevPrompts((prev) => {
+        const index = prev.findIndex((p) => p.title === newPrompt.title);
+        if (index >= 0) {
+          const updated = [...prev];
+          updated[index] = { ...updated[index], messages: messages, timestamp: newPrompt.timestamp };
+          return updated;
+        }
+        return [newPrompt, ...prev];
+      });
     }
 
     // Clear current chat
     setMessages([]);
     setShowResults(false);
     setResultsData("");
+    setInput("");
     
     // Close mobile sidebar after new chat
     if (isMobile) {
@@ -74,6 +86,7 @@ function Sidebar() {
   };
 
   const loadChat = (promptData) => {
+    console.log('📂 [Sidebar.jsx] Loading previous chat:', promptData.title, 'Message count:', promptData.messages?.length || 1);
     // Load selected chat
     if (promptData.messages) {
       setMessages(promptData.messages);
@@ -82,6 +95,7 @@ function Sidebar() {
       setMessages([{ role: "user", content: promptData.title }]);
     }
     setShowResults(true);
+    setInput("");
     
     // Close mobile sidebar after loading chat
     if (isMobile) {
@@ -91,6 +105,7 @@ function Sidebar() {
 
   const deleteChat = (id, e) => {
     e.stopPropagation(); // Prevent triggering loadChat
+    console.log('🗑️ [Sidebar.jsx] Deleting chat with id:', id);
     const updatedPrompts = prevPrompts.filter((p) => p.id !== id);
     setPrevPrompts(updatedPrompts);
     localStorage.setItem("prevPrompts", JSON.stringify(updatedPrompts));
@@ -112,35 +127,34 @@ function Sidebar() {
     return date.toLocaleDateString();
   };
 
-  // Mobile sidebar toggle button
-  const MobileToggle = () => (
-    <button
-      onClick={() => setIsMobileOpen(!isMobileOpen)}
-      className="fixed top-4 left-4 z-50 md:hidden bg-[#f0f4f9] p-2 rounded-lg shadow-lg"
-    >
-      <img src={assets.menu_icon} alt="menu" className="w-5 h-5" />
-    </button>
-  );
-
-  // Overlay for mobile
-  const Overlay = () => (
-    isMobileOpen && (
-      <div
-        className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
-        onClick={() => setIsMobileOpen(false)}
-      />
-    )
-  );
-
   // Don't render sidebar on mobile if not open
   if (isMobile && !isMobileOpen) {
-    return <MobileToggle />;
+    return (
+      <button
+        onClick={() => setIsMobileOpen(true)}
+        className="fixed top-4 left-4 z-50 md:hidden bg-[#f0f4f9] p-2 rounded-lg shadow-lg"
+      >
+        <img src={assets.menu_icon} alt="menu" className="w-5 h-5" />
+      </button>
+    );
   }
 
   return (
     <>
-      <Overlay />
-      {isMobile && <MobileToggle />}
+      {isMobileOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
+          onClick={() => setIsMobileOpen(false)}
+        />
+      )}
+      {isMobile && (
+        <button
+          onClick={() => setIsMobileOpen(!isMobileOpen)}
+          className="fixed top-4 left-4 z-50 md:hidden bg-[#f0f4f9] p-2 rounded-lg shadow-lg"
+        >
+          <img src={assets.menu_icon} alt="menu" className="w-5 h-5" />
+        </button>
+      )}
       
       <div
         className={`
