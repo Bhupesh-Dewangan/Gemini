@@ -38,17 +38,18 @@ const GeminiProvider = ({ children }) => {
             const response = await generateGeminiResponse(prompt);
             console.log('🎉 Response received successfully! Length:', response?.length);
 
-            // Add AI message
-            const aiMessage = { role: 'assistant', content: response };
+            // Add AI message with typing animation trigger
+            const aiMessage = { role: 'assistant', content: response, isNew: true };
             setMessages(prev => {
                 console.log('🤖 Appending AI response to messages. Total messages:', prev.length + 1);
                 return [...prev, aiMessage];
             });
             setResultsData(response);
 
-            // Save/update in prevPrompts
+            // Save/update in prevPrompts (without isNew flag so history loads statically)
             const chatTitle = (messages[0]?.content || prompt).substring(0, 30) + '...';
-            const fullHistory = [...messages, userMessage, aiMessage];
+            const persistedAiMessage = { role: 'assistant', content: response };
+            const fullHistory = [...messages, userMessage, persistedAiMessage];
 
             setPrevPrompts(prev => {
                 const index = prev.findIndex(p => p.title === chatTitle);
