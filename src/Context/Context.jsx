@@ -2,6 +2,7 @@
 import { createContext, useState } from "react";
 import { generateGeminiResponse } from "../config/gemini";
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const GeminiContext = createContext();
 
 const GeminiProvider = ({ children }) => {
@@ -13,58 +14,100 @@ const GeminiProvider = ({ children }) => {
     const [resultsData, setResultsData] = useState(""); // store results for sidebar
 
     const onSent = async (prompt) => {
-    if (!prompt?.trim()) return;
+        console.group(`💬 [Context.onSent] Received prompt: "${prompt?.slice(0, 50)}${prompt?.length > 50 ? '...' : ''}"`);
+        if (!prompt?.trim()) {
+            console.warn('⚠️ [Context.onSent] Prompt is empty or whitespace. Aborting.');
+            console.groupEnd();
+            return;
+        }
 
-    // Add user message
-    setResultsData("");
-    setLoading(true);
-    setShowResults(true);
+        console.log('🔄 Setting loading state: true, showResults: true');
+        setInput('');
+        setResultsData("");
+        setLoading(true);
+        setShowResults(true);
 
-    const userMessage = { role: 'user', content: prompt };
-    setMessages(prev => [...prev, userMessage]);
+        const userMessage = { role: 'user', content: prompt };
+        setMessages(prev => {
+            console.log('📥 Appending user message to state. New message count:', prev.length + 1);
+            return [...prev, userMessage];
+        });
 
-    try {
-        // Get AI response
-        const response = await generateGeminiResponse(prompt);
-        
-        // Add AI message
-        const aiMessage = { role: 'assistant', content: response };
-        setMessages(prev => [...prev, aiMessage]);
-        setResultsData(response);
-        
-        // Save to prevPrompts if this is the first message
-        if (messages.length === 0) {
-            const newPrompt = {
-                id: Date.now(),
-                title: prompt.substring(0, 30) + '...',
-                timestamp: new Date().toISOString(),
-                messages: [...messages, userMessage, aiMessage] // Save full conversation
-            };
+        try {
+            console.log('🚀 Calling generateGeminiResponse...');
+            const response = await generateGeminiResponse(prompt);
+            console.log('🎉 Response received successfully! Length:', response?.length);
+
+            // Add AI message
+            const aiMessage = { role: 'assistant', content: response };
+            setMessages(prev => {
+                console.log('🤖 Appending AI response to messages. Total messages:', prev.length + 1);
+                return [...prev, aiMessage];
+            });
+            setResultsData(response);
+
+            // Save/update in prevPrompts
+            const chatTitle = (messages[0]?.content || prompt).substring(0, 30) + '...';
+            const fullHistory = [...messages, userMessage, aiMessage];
+
             setPrevPrompts(prev => {
-                // Check if already exists
-                const exists = prev.some(p => p.title === newPrompt.title);
-                if (!exists) {
+                const index = prev.findIndex(p => p.title === chatTitle);
+                if (index >= 0) {
+                    const updated = [...prev];
+                    updated[index] = { ...updated[index], messages: fullHistory, timestamp: new Date().toISOString() };
+                    console.log('💾 Updated existing prompt in localStorage:', chatTitle);
+                    localStorage.setItem('prevPrompts', JSON.stringify(updated));
+                    return updated;
+                } else {
+                    const newPrompt = {
+                        id: Date.now(),
+                        title: chatTitle,
+                        timestamp: new Date().toISOString(),
+                        messages: fullHistory
+                    };
                     const updated = [newPrompt, ...prev];
+                    console.log('💾 Saved new prompt to localStorage:', chatTitle);
                     localStorage.setItem('prevPrompts', JSON.stringify(updated));
                     return updated;
                 }
-                return prev;
             });
+
+            setLoading(false);
+            setInput('');
+            console.log('✨ [Context.onSent] Completed successfully.');
+            console.groupEnd();
+        } catch (error) {
+            console.group('💥 [Context.onSent] Error caught during AI generation:');
+            console.error('Error object:', error);
+            console.error('Status code:', error?.response?.status);
+            console.error('Response data:', error?.response?.data);
+
+            let errorText = 'Sorry, I encountered an error. Please check the browser console for details.';
+            if (error?.response?.status === 401) {
+                errorText = `⚠️ **Invalid API Key (HTTP 401)**: The Groq API key is invalid or unauthorized.\n\nPlease check your \`VITE_GROQ_API_KEY\` in [.env] and verify it at [Groq Console](https://console.groq.com/keys).`;
+            } else if (error?.response?.status === 429) {
+                const apiMsg = error.response?.data?.error?.message || '';
+                errorText = `⚠️ **Rate Limit Exceeded (HTTP 429)**: ${apiMsg || 'Groq rate limit reached.'}\n\nPlease wait a moment and try again.`;
+            } else if (error?.response?.status === 503) {
+                errorText = "The AI service is currently experiencing high demand. Please try again in a few moments.";
+            } else if (error?.response?.data?.error?.message) {
+                errorText = `API Error (${error.response.status}): ${error.response.data.error.message}`;
+            } else if (error?.message) {
+                errorText = error.message;
+            }
+
+            console.warn('📢 Displaying error to user:', errorText);
+            console.groupEnd();
+            console.groupEnd();
+
+            const errorMessage = {
+                role: 'assistant',
+                content: errorText
+            };
+            setMessages(prev => [...prev, errorMessage]);
+            setLoading(false);
         }
-        
-        setLoading(false);
-        setInput('');
-    } catch (error) {
-        console.error('Error:', error);
-        const errorMessage = { 
-            role: 'assistant', 
-            content: 'Sorry, I encountered an error. Please try again.' 
-        };
-        setMessages(prev => [...prev, errorMessage]);
-        setLoading(false);
-        setInput('');
-    }
-};
+    };
 
     
 
