@@ -1,5 +1,5 @@
 import React, { useContext, useRef, useEffect } from "react";
-import ReactMarkdown from "react-markdown";
+import FormattedMessage from "./FormattedMessage";
 import { assets } from "../../assets/assets";
 import { GeminiContext } from "../../Context/Context";
 
@@ -155,21 +155,23 @@ function Main() {
             {messages.map((msg, index) => (
               <div
                 key={index}
-                className={`message mb-4 md:mb-6 ${msg.role === "user" ? "text-right" : "text-left"
-                  }`}
+                className={`message mb-4 md:mb-6 ${msg.role === "user" ? "text-right" : "text-left"}`}
               >
                 <div
-                  className={`inline-block max-w-[85%] md:max-w-[70%] p-3 md:p-4 rounded-2xl ${msg.role === "user"
-                      ? "bg-[#4285F4] text-white"
-                      : "bg-[#f0f4f9] text-[#585858]"
-                    }`}
+                  className={`inline-block ${
+                    msg.role === "user"
+                      ? "max-w-[85%] md:max-w-[70%] bg-[#4285F4] text-white p-3 md:p-4 rounded-2xl"
+                      : "w-full max-w-[95%] md:max-w-[85%] bg-[#f0f4f9] text-[#282828] p-3.5 md:p-5 rounded-2xl shadow-xs"
+                  }`}
                 >
                   {msg.role === "user" ? (
                     <p className="text-sm md:text-base whitespace-pre-wrap wrap-break-word">{msg.content}</p>
                   ) : (
-                    <div className="text-sm md:text-base leading-relaxed wrap-break-word space-y-2 [&_p]:my-1 [&_ul]:list-disc [&_ul]:ml-4 [&_ol]:list-decimal [&_ol]:ml-4 [&_pre]:bg-[#e2e8f0] [&_pre]:p-2.5 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_code]:bg-[#e2e8f0] [&_code]:px-1 [&_code]:rounded">
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
-                    </div>
+                    <FormattedMessage
+                      content={msg.content}
+                      isNew={msg.isNew}
+                      onScrollRequest={scrollToBottom}
+                    />
                   )}
                 </div>
               </div>
